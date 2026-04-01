@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实时数据监控系统</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    #app {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .header h1 {
+      color: #333;
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .nav-tab {
+      padding: 12px 24px;
+      background: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: #666;
+      transition: all 0.3s;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .nav-tab:hover {
+      background: #f3f4f6;
+    }
+
+    .nav-tab.active {
+      background: #667eea;
+      color: white;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .stat-card h3 {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .stat-card .value {
+      font-size: 32px;
+      font-weight: bold;
+      color: #333;
+    }
+
+    .stat-card.online .value { color: #10b981; }
+    .stat-card.offline .value { color: #ef4444; }
+    .stat-card.alert .value { color: #f59e0b; }
+
+    .main-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 1024px) {
+      .main-content { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e5e7eb;
+    }
+
+    .panel-header h2 {
+      font-size: 18px;
+      color: #333;
+    }
+
+    .connection-form {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .connection-form input {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .connection-form input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .btn-primary { background: #667eea; color: white; }
+    .btn-primary:hover { background: #5568d3; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-success:hover { background: #059669; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-warning:hover { background: #d97706; }
+    .btn-small { padding: 6px 12px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-indicator.connected { background: #d1fae5; color: #065f46; }
+    .status-indicator.disconnected { background: #f3f4f6; color: #6b7280; }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .status-dot.online { background: #10b981; animation: pulse 2s infinite; }
+    .status-dot.offline { background: #6b7280; animation: none; }
+
+    .status-indicator.disconnected .status-dot { animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .data-form {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .data-form .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .data-form input,
+    .data-form select,
+    .data-form textarea {
+      padding: 10px;
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .data-form input:focus,
+    .data-form select:focus,
+    .data-form textarea:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .data-list {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .data-item {
+      padding: 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      transition: all 0.3s;
+    }
+
+    .data-item:hover {
+      border-color: #667eea;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .data-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .data-item-type {
+      font-weight: 600;
+      color: #333;
+    }
+
+    .data-item-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #667eea;
+      margin-bottom: 4px;
+    }
+
+    .data-item-meta {
+      font-size: 12px;
+      color: #666;
+    }
+
+    .data-item-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .log-container {
+      background: #1f2937;
+      border-radius: 8px;
+      padding: 16px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 12px;
+    }
+
+    .log-entry {
+      padding: 4px 0;
+      border-bottom: 1px solid #374151;
+    }
+
+    .log-entry:last-child { border-bottom: none; }
+
+    .log-time { color: #9ca3af; margin-right: 8px; }
+    .log-event { color: #10b981; margin-right: 8px; }
+    .log-event.error { color: #ef4444; }
+    .log-event.update { color: #f59e0b; }
+    .log-message { color: #e5e7eb; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #666;
+    }
+
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 500px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-header h3 {
+      font-size: 18px;
+      color: #333;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      color: #666;
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .connection-manager {
+      margin-top: 24px;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .search-bar input {
+      flex: 1;
+      padding: 10px;
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .search-bar input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .pagination button {
+      padding: 8px 16px;
+      border: 1px solid #e5e7eb;
+      background: white;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .pagination button:hover:not(:disabled) {
+      background: #667eea;
+      color: white;
+      border-color: #667eea;
+    }
+
+    .pagination button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .pagination span {
+      font-size: 14px;
+      color: #666;
+    }
+
+    .connection-list {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 1200px) {
+      .connection-list { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 900px) {
+      .connection-list { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .connection-list { grid-template-columns: 1fr; }
+    }
+
+    .connection-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 16px;
+      transition: all 0.3s;
+    }
+
+    .connection-card:hover {
+      border-color: #667eea;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .connection-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .connection-card-id {
+      font-family: monospace;
+      font-size: 12px;
+      color: #666;
+      background: #f3f4f6;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+
+    .connection-card-body {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .connection-card-body div {
+      color: #666;
+    }
+
+    .connection-card-body strong {
+      color: #333;
+    }
+
+    .connection-card-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .grouped-connections {
+      margin-bottom: 24px;
+    }
+
+    .group-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: #f3f4f6;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .group-header h4 {
+      color: #333;
+      font-size: 14px;
+    }
+
+    .group-header .count {
+      background: #667eea;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+
+    .group-connections {
+      padding-left: 16px;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="header">
+      <h1>🔔 实时数据监控系统</h1>
+      <p>基于 WebSocket 的实时数据推送与监控平台</p>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="nav-tab" :class="{ active: currentTab === 'monitor' }" @click="currentTab = 'monitor'">📊 数据监控</button>
+      <button class="nav-tab" :class="{ active: currentTab === 'data' }" @click="currentTab = 'data'; loadMonitoredData()">📈 数据管理</button>
+      <button class="nav-tab" :class="{ active: currentTab === 'connections' }" @click="currentTab = 'connections'; loadConnections()">🔗 连接管理</button>
+    </div>
+
+    <div v-if="currentTab === 'monitor'">
+      <div class="dashboard">
+        <div class="stat-card">
+          <h3>在线连接</h3>
+          <div class="value">{{ statistics.online_connections }}</div>
+        </div>
+        <div class="stat-card offline">
+          <h3>离线连接</h3>
+          <div class="value">{{ statistics.offline_connections }}</div>
+        </div>
+        <div class="stat-card">
+          <h3>总记录数</h3>
+          <div class="value">{{ statistics.total_data_records }}</div>
+        </div>
+        <div class="stat-card online">
+          <h3>活跃记录</h3>
+          <div class="value">{{ statistics.active_data_records }}</div>
+        </div>
+        <div class="stat-card alert">
+          <h3>告警记录</h3>
+          <div class="value">{{ statistics.alert_data_records }}</div>
+        </div>
+      </div>
+
+      <div class="main-content">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>🔗 WebSocket 连接</h2>
+            <span :class="['status-indicator', isConnected ? 'connected' : 'disconnected']">
+              <span :class="['status-dot', isConnected ? 'online' : 'offline']"></span>
+              {{ isConnected ? '已连接' : '未连接' }}
+            </span>
+          </div>
+
+          <div class="connection-form">
+            <input v-model="clientIdentifier" placeholder="输入唯一标识符" :disabled="isConnected" @keyup.enter="isConnected ? null : connect()">
+            <button v-if="!isConnected" class="btn btn-primary" @click="connect" :disabled="!clientIdentifier.trim()">连接</button>
+            <button v-else class="btn btn-danger" @click="disconnect">断开</button>
+          </div>
+
+          <div class="actions-row">
+            <button class="btn btn-small btn-success" @click="refreshData" :disabled="!isConnected">刷新数据</button>
+            <button class="btn btn-small btn-primary" @click="showAddModal = true" :disabled="!isConnected">添加数据</button>
+          </div>
+
+          <h3 style="margin: 16px 0 8px; color: #333;">📊 日志</h3>
+          <div class="log-container" ref="logContainer">
+            <div v-if="logs.length === 0" class="empty-state">暂无日志记录</div>
+            <div v-for="(log, index) in logs" :key="index" class="log-entry">
+              <span class="log-time">{{ log.time }}</span>
+              <span :class="['log-event', log.type]">{{ log.event }}</span>
+              <span class="log-message">{{ log.message }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>📈 监控数据</h2>
+            <button class="btn btn-small btn-primary" @click="loadAllData">刷新列表</button>
+          </div>
+
+          <div class="data-list">
+            <div v-if="dataList.length === 0" class="empty-state">暂无数据记录</div>
+            <div v-for="item in dataList" :key="item.id" class="data-item">
+              <div class="data-item-header">
+                <span class="data-item-type">{{ item.data_type }}</span>
+                <span :class="['status-indicator', item.status === 'active' ? 'connected' : 'disconnected']">{{ item.status }}</span>
+              </div>
+              <div class="data-item-value">{{ item.data_value }} {{ item.unit || '' }}</div>
+              <div class="data-item-meta">
+                <div>标识: {{ item.identifier }}</div>
+                <div>位置: {{ item.location || '未设置' }}</div>
+                <div>更新时间: {{ formatTime(item.updated_at) }}</div>
+              </div>
+              <div class="data-item-actions">
+                <button class="btn btn-small btn-primary" @click="editItem(item)">编辑</button>
+                <button class="btn btn-small btn-danger" @click="deleteItem(item.id)">删除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="currentTab === 'data'" class="data-manager">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>📈 监控数据管理</h2>
+          <div class="actions-row">
+            <button class="btn btn-small btn-primary" @click="loadMonitoredData">刷新</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+          <label style="font-size: 14px; color: #666;">标识符:</label>
+          <input v-model="dataSearchIdentifier" placeholder="输入标识符..." style="padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px; width: 150px;">
+          <select v-model="dataSearchType" style="padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px;">
+            <option value="all">全部类型</option>
+            <option value="exact">精准查询</option>
+            <option value="fuzzy">模糊查询</option>
+          </select>
+          <label style="font-size: 14px; color: #666;">每页:</label>
+          <select v-model="dataPageSize" @change="loadMonitoredData" style="padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px;">
+            <option :value="10">10条</option>
+            <option :value="20">20条</option>
+            <option :value="50">50条</option>
+            <option :value="100">100条</option>
+          </select>
+          <button class="btn btn-small btn-primary" @click="loadMonitoredData">查询</button>
+          <span style="font-size: 12px; color: #999;">共 {{ dataTotal }} 条记录</span>
+        </div>
+
+        <div class="table-view" style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: #f3f4f6; text-align: left;">
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">ID</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">标识符</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">数据类型</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">数据值</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">单位</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">位置</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">状态</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">描述</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">创建时间</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">更新时间</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in monitoredDataList" :key="item.id">
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.id }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.identifier }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.data_type }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.data_value }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.unit }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.location }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <span :class="['status-indicator', item.status === 'active' ? 'connected' : 'disconnected']">
+                    {{ item.status }}
+                  </span>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ item.description }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ formatTime(item.created_at) }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ formatTime(item.updated_at) }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <button class="btn btn-small btn-warning" @click="editMonitoredDataItem(item)">编辑</button>
+                  <button class="btn btn-small btn-danger" @click="deleteMonitoredDataItem(item.id)">删除</button>
+                </td>
+              </tr>
+              <tr v-if="!monitoredDataList || monitoredDataList.length === 0">
+                <td colspan="11" style="padding: 40px; text-align: center; color: #666;">暂无数据</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination" v-if="dataTotalPages > 1">
+          <button @click="prevDataPage" :disabled="dataCurrentPage === 0">上一页</button>
+          <span>第 {{ dataCurrentPage + 1 }} / {{ dataTotalPages }} 页</span>
+          <button @click="nextDataPage" :disabled="dataCurrentPage >= dataTotalPages - 1">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="currentTab === 'connections'" class="connection-manager">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>🔗 连接管理</h2>
+          <div class="actions-row">
+            <button class="btn btn-small btn-danger" @click="kickAllConnections" :disabled="onlineCount === 0">一键下线所有</button>
+            <button class="btn btn-small btn-primary" @click="loadAllConnectionsRecords">刷新</button>
+          </div>
+        </div>
+
+        <div class="search-bar">
+          <input v-model="searchKeyword" placeholder="输入标识符关键字搜索..." @input="debounceSearch">
+          <button class="btn btn-primary btn-small" @click="loadConnections">搜索</button>
+        </div>
+
+        <div class="view-toggle" style="margin-bottom: 16px;">
+          <button class="btn btn-small" :class="viewMode === 'card' ? 'btn-primary' : ''" @click="viewMode = 'card'; loadConnections()">卡片视图</button>
+          <button class="btn btn-small" :class="viewMode === 'group' ? 'btn-primary' : ''" @click="viewMode = 'group'; loadGroupedConnections()">分组视图</button>
+          <button class="btn btn-small" :class="viewMode === 'table' ? 'btn-primary' : ''" @click="viewMode = 'table'; loadConnections()">表格视图</button>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+          <label style="font-size: 14px; color: #666;">状态筛选:</label>
+          <select v-model="statusFilter" @change="loadAllConnectionsRecords" style="padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px;">
+            <option value="all">全部</option>
+            <option value="online">在线</option>
+            <option value="offline">离线</option>
+          </select>
+          <label style="font-size: 14px; color: #666;">每页:</label>
+          <select v-model="pageSize" @change="loadConnections" style="padding: 8px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 14px;">
+            <option :value="10">10条</option>
+            <option :value="20">20条</option>
+            <option :value="50">50条</option>
+            <option :value="100">100条</option>
+          </select>
+          <span style="font-size: 12px; color: #999;">共 {{ totalConnections }} 条记录</span>
+        </div>
+
+        <div v-if="viewMode === 'card'" class="connection-list">
+          <div v-if="!allConnections || allConnections.length === 0" class="empty-state">暂无连接记录</div>
+          <div v-for="conn in allConnections" :key="conn.connection_id || conn.id" class="connection-card" :style="{ opacity: conn.is_online ? 1 : 0.6 }">
+            <div class="connection-card-header">
+              <span class="connection-card-id">{{ (conn.connection_id || conn.id).toString().substring(0, 20) }}...</span>
+              <span :class="['status-indicator', conn.is_online ? 'connected' : 'disconnected']">
+                <span :class="['status-dot', conn.is_online ? 'online' : 'offline']"></span>
+                {{ conn.is_online ? '在线' : '离线' }}
+              </span>
+            </div>
+            <div class="connection-card-body">
+              <div><strong>标识符:</strong> {{ conn.identifier }}</div>
+              <div><strong>IP:</strong> {{ conn.client_ip || '未知' }}</div>
+              <div><strong>连接时间:</strong> {{ formatTime(conn.connected_at) }}</div>
+              <div><strong>断开时间:</strong> {{ conn.disconnected_at ? formatTime(conn.disconnected_at) : '-' }}</div>
+            </div>
+            <div class="connection-card-actions" v-if="conn.is_online">
+              <button class="btn btn-small btn-danger" @click="kickSingleConnection(conn.connection_id)">下线此连接</button>
+              <button class="btn btn-small btn-warning" @click="kickAllByIdentifier(conn.identifier)">下线此标识所有</button>
+            </div>
+            <div class="connection-card-actions" v-else>
+              <span style="font-size: 12px; color: #999;">连接已断开</span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="viewMode === 'group'" class="grouped-view">
+          <div v-if="!groupedConnections || groupedConnections.length === 0" class="empty-state">暂无连接记录</div>
+          <div v-for="group in groupedConnections" :key="group.identifier" class="grouped-connections">
+            <div class="group-header">
+              <h4>{{ group.identifier }}</h4>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span v-if="group.online_count > 0" class="status-indicator connected" style="font-size: 11px;">
+                  <span class="status-dot online"></span>{{ group.online_count }} 在线
+                </span>
+                <span v-if="group.offline_count > 0" class="status-indicator disconnected" style="font-size: 11px;">
+                  <span class="status-dot offline"></span>{{ group.offline_count }} 离线
+                </span>
+              </div>
+            </div>
+            <div class="group-connections">
+              <div v-for="conn in group.connections" :key="conn.connection_id || conn.id" class="connection-card" style="margin-bottom: 8px; opacity: 0.7;">
+                <div class="connection-card-body">
+                  <div><strong>连接ID:</strong> {{ (conn.connection_id || conn.id).toString().substring(0, 15) }}...</div>
+                  <div><strong>IP:</strong> {{ conn.client_ip || '未知' }}</div>
+                  <div><strong>连接时间:</strong> {{ formatTime(conn.connected_at) }}</div>
+                  <div><strong>状态:</strong>
+                    <span :class="['status-indicator', conn.is_online ? 'connected' : 'disconnected']" style="font-size: 11px; padding: 2px 8px;">
+                      <span :class="['status-dot', conn.is_online ? 'online' : 'offline']"></span>
+                      {{ conn.is_online ? '在线' : '离线' }}
+                    </span>
+                  </div>
+                </div>
+                <div class="connection-card-actions" v-if="conn.is_online">
+                  <button class="btn btn-small btn-danger" @click="kickSingleConnection(conn.connection_id)">下线</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pagination" v-if="viewMode === 'group' && groupedTotalPages > 1">
+          <button @click="prevGroupedPage" :disabled="groupedCurrentPage === 0">上一页</button>
+          <span>第 {{ groupedCurrentPage + 1 }} / {{ groupedTotalPages }} 页 (共 {{ groupedTotalConnections }} 组)</span>
+          <button @click="nextGroupedPage" :disabled="groupedCurrentPage >= groupedTotalPages - 1">下一页</button>
+        </div>
+
+        <div v-if="viewMode === 'table'" class="table-view" style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: #f3f4f6; text-align: left;">
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">状态</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">标识符</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">IP</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">连接时间</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">断开时间</th>
+                <th style="padding: 12px; border-bottom: 2px solid #e5e7eb;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="conn in allConnections" :key="conn.connection_id || conn.id" :style="{ opacity: conn.is_online ? 1 : 0.6 }">
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <span :class="['status-indicator', conn.is_online ? 'connected' : 'disconnected']">
+                    <span :class="['status-dot', conn.is_online ? 'online' : 'offline']"></span>
+                    {{ conn.is_online ? '在线' : '离线' }}
+                  </span>
+                </td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ conn.identifier }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ conn.client_ip || '未知' }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ formatTime(conn.connected_at) }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">{{ conn.disconnected_at ? formatTime(conn.disconnected_at) : '-' }}</td>
+                <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
+                  <button v-if="conn.is_online" class="btn btn-small btn-danger" @click="kickSingleConnection(conn.connection_id)">下线</button>
+                  <span v-else style="font-size: 12px; color: #999;">-</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div v-if="!allConnections || allConnections.length === 0" class="empty-state">暂无连接记录</div>
+        </div>
+
+        <div class="pagination" v-if="(viewMode === 'card' || viewMode === 'table') && totalPages > 1">
+          <button @click="prevPage" :disabled="currentPage === 0">上一页</button>
+          <span>第 {{ currentPage + 1 }} / {{ totalPages }} 页 (共 {{ totalConnections }} 条)</span>
+          <button @click="nextPage" :disabled="currentPage >= totalPages - 1">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showAddModal" class="modal" @click.self="showAddModal = false">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>{{ editingItem ? '编辑数据' : '添加数据' }}</h3>
+          <button class="modal-close" @click="showAddModal = false">&times;</button>
+        </div>
+        <form @submit.prevent="submitForm" class="data-form">
+          <div class="row">
+            <input v-model="formData.data_type" placeholder="数据类型" required>
+            <input v-model="formData.data_value" placeholder="数据值" required>
+          </div>
+          <div class="row">
+            <input v-model="formData.unit" placeholder="单位 (如: °C, Pa)">
+            <input v-model="formData.location" placeholder="位置">
+          </div>
+          <select v-model="formData.status">
+            <option value="active">活跃</option>
+            <option value="inactive">非活跃</option>
+            <option value="alert">告警</option>
+          </select>
+          <textarea v-model="formData.description" placeholder="描述信息" rows="3"></textarea>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">{{ editingItem ? '更新' : '添加' }}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createApp, ref, computed, onMounted, nextTick, watch } from 'vue'
+    import axios from 'axios'
+
+    const API_BASE = 'http://localhost:8000/api'
+
+    createApp({
+      setup() {
+        const currentTab = ref('monitor')
+        const clientIdentifier = ref('')
+        const isConnected = ref(false)
+        const ws = ref(null)
+        const connectionId = ref(null)
+        const logs = ref([])
+        const dataList = ref([])
+        const statistics = ref({
+          online_connections: 0,
+          offline_connections: 0,
+          total_data_records: 0,
+          active_data_records: 0,
+          alert_data_records: 0
+        })
+        const showAddModal = ref(false)
+        const editingItem = ref(null)
+        const formData = ref({
+          identifier: '',
+          data_type: '',
+          data_value: '',
+          unit: '',
+          location: '',
+          status: 'active',
+          description: ''
+        })
+        const logContainer = ref(null)
+
+        const connections = ref([])
+        const allConnections = ref([])
+        const groupedConnections = ref([])
+        const searchKeyword = ref('')
+        const viewMode = ref('card')
+        const currentPage = ref(0)
+        const pageSize = ref(20)
+        const totalConnections = ref(0)
+        const statusFilter = ref('all')
+        const onlineCount = ref(0)
+        const groupedCurrentPage = ref(0)
+        const groupedTotalPages = ref(0)
+        const groupedTotalConnections = ref(0)
+        const tableCurrentPage = ref(0)
+        const tableTotalPages = ref(0)
+        const monitoredDataList = ref([])
+        const dataCurrentPage = ref(0)
+        const dataPageSize = ref(20)
+        const dataTotal = ref(0)
+        const dataSearchIdentifier = ref('')
+        const dataSearchType = ref('all')
+
+        let searchTimer = null
+
+        const totalPages = computed(() => Math.ceil(totalConnections.value / pageSize.value))
+        const dataTotalPages = computed(() => Math.ceil(dataTotal.value / dataPageSize.value))
+
+        const addLog = (event, message, type = 'info') => {
+          const now = new Date()
+          const time = now.toLocaleTimeString('zh-CN', { hour12: false })
+          logs.value.unshift({ time, event, message, type })
+          if (logs.value.length > 100) logs.value.pop()
+          nextTick(() => {
+            if (logContainer.value) logContainer.value.scrollTop = 0
+          })
+        }
+
+        const connect = () => {
+          if (!clientIdentifier.value.trim()) return
+
+          const wsUrl = `ws://localhost:8000/ws/${clientIdentifier.value}`
+          addLog('连接中', `正在连接到: ${clientIdentifier.value}`, 'info')
+
+          ws.value = new WebSocket(wsUrl)
+
+          ws.value.onopen = () => {
+            isConnected.value = true
+            addLog('已连接', `成功连接到服务器`, 'info')
+            formData.value.identifier = clientIdentifier.value
+            loadAllData()
+          }
+
+          ws.value.onmessage = (event) => {
+            try {
+              const data = JSON.parse(event.data)
+              handleWebSocketMessage(data)
+            } catch (e) {
+              addLog('消息', event.data, 'info')
+            }
+          }
+
+          ws.value.onerror = (error) => {
+            addLog('错误', 'WebSocket 连接错误', 'error')
+            console.error('WebSocket Error:', error)
+          }
+
+          ws.value.onclose = (event) => {
+            isConnected.value = false
+            connectionId.value = null
+            if (event.reason === 'kicked') {
+              addLog('下线', '您已被管理员强制下线', 'error')
+            } else {
+              addLog('断开', '与服务器的连接已关闭', 'error')
+            }
+            loadAllData(true)
+          }
+        }
+
+        const disconnect = () => {
+          if (ws.value) {
+            ws.value.close()
+            ws.value = null
+          }
+          isConnected.value = false
+          connectionId.value = null
+          loadAllData(true)
+        }
+
+        const handleWebSocketMessage = (data) => {
+          if (data.connection_id) {
+            connectionId.value = data.connection_id
+          }
+
+          switch (data.event) {
+            case 'connected':
+              addLog('系统', data.message, 'info')
+              break
+            case 'kicked':
+              addLog('下线', data.message, 'error')
+              setTimeout(() => disconnect(), 1000)
+              break
+            case 'data_update':
+              addLog('更新', `收到数据更新: ${data.data.data_type}`, 'update')
+              const index = dataList.value.findIndex(item => item.id === data.data.id)
+              if (index !== -1) {
+                dataList.value[index] = { ...dataList.value[index], ...data.data }
+              } else {
+                dataList.value.unshift(data.data)
+              }
+              break
+            case 'data_change':
+              addLog('变更', `${data.operation}: ${data.data.data_type || '数据'}`, 'update')
+              if (data.operation === 'delete') {
+                dataList.value = dataList.value.filter(item => item.id !== data.data_id)
+              } else if (data.operation === 'create') {
+                dataList.value.unshift(data.data)
+              } else if (data.operation === 'update') {
+                const idx = dataList.value.findIndex(item => item.id === data.data_id)
+                if (idx !== -1) dataList.value[idx] = { ...dataList.value[idx], ...data.data }
+              }
+              break
+            case 'data_snapshot':
+              addLog('快照', `收到 ${data.data.length} 条数据记录`, 'info')
+              dataList.value = data.data
+              break
+            case 'pong':
+              addLog('心跳', '收到服务器响应', 'info')
+              break
+            case 'error':
+              addLog('错误', data.message, 'error')
+              break
+            default:
+              addLog('消息', JSON.stringify(data), 'info')
+          }
+        }
+
+        const refreshData = () => {
+          if (ws.value && ws.value.readyState === WebSocket.OPEN) {
+            ws.value.send(JSON.stringify({ type: 'get_data' }))
+            addLog('请求', '发送数据刷新请求', 'info')
+          }
+        }
+
+        const loadAllData = async (showAll = false) => {
+          try {
+            const identifier = clientIdentifier.value || ''
+            const params = {}
+            if (!showAll && identifier) {
+              params.identifier = identifier
+            }
+            const response = await axios.get(`${API_BASE}/monitored-data`, { params })
+            dataList.value = response.data.data || []
+            addLog('加载', `加载了 ${response.data.total || 0} 条数据`, 'info')
+          } catch (error) {
+            addLog('错误', `加载数据失败: ${error.message}`, 'error')
+          }
+        }
+
+        const loadStatistics = async () => {
+          try {
+            const response = await axios.get(`${API_BASE}/statistics`)
+            statistics.value = response.data
+          } catch (error) {
+            console.error('Failed to load statistics:', error)
+          }
+        }
+
+        const submitForm = async () => {
+          try {
+            formData.value.identifier = clientIdentifier.value
+            if (editingItem.value) {
+              await axios.put(`${API_BASE}/monitored-data/${editingItem.value.id}`, formData.value)
+              addLog('更新', `更新数据成功: ${formData.value.data_type}`, 'info')
+            } else {
+              await axios.post(`${API_BASE}/monitored-data`, formData.value)
+              addLog('创建', `创建数据成功: ${formData.value.data_type}`, 'info')
+            }
+            showAddModal.value = false
+            editingItem.value = null
+            resetForm()
+            loadAllData()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `操作失败: ${error.message}`, 'error')
+          }
+        }
+
+        const editItem = (item) => {
+          editingItem.value = item
+          formData.value = { ...item }
+          showAddModal.value = true
+        }
+
+        const deleteItem = async (id) => {
+          if (!confirm('确定要删除这条数据吗？')) return
+          try {
+            await axios.delete(`${API_BASE}/monitored-data/${id}`)
+            addLog('删除', `删除数据 ID: ${id}`, 'info')
+            loadAllData()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `删除失败: ${error.message}`, 'error')
+          }
+        }
+
+        const resetForm = () => {
+          formData.value = {
+            identifier: clientIdentifier.value,
+            data_type: '',
+            data_value: '',
+            unit: '',
+            location: '',
+            status: 'active',
+            description: ''
+          }
+        }
+
+        const formatTime = (isoString) => {
+          if (!isoString) return 'N/A'
+          const date = new Date(isoString)
+          return date.toLocaleString('zh-CN')
+        }
+
+        const loadMonitoredData = async () => {
+          try {
+            const skip = dataCurrentPage.value * dataPageSize.value
+            const params = { skip, limit: dataPageSize.value }
+            if (dataSearchIdentifier.value) {
+              if (dataSearchType.value === 'exact') {
+                params.identifier = dataSearchIdentifier.value
+              } else if (dataSearchType.value === 'fuzzy') {
+                params.keyword = dataSearchIdentifier.value
+              }
+            }
+            const response = await axios.get(`${API_BASE}/monitored-data`, { params })
+            monitoredDataList.value = response.data.data
+            dataTotal.value = response.data.total
+          } catch (error) {
+            console.error('Failed to load monitored data:', error)
+          }
+        }
+
+        const prevDataPage = () => {
+          if (dataCurrentPage.value > 0) {
+            dataCurrentPage.value--
+            loadMonitoredData()
+          }
+        }
+
+        const nextDataPage = () => {
+          if (dataCurrentPage.value < dataTotalPages.value - 1) {
+            dataCurrentPage.value++
+            loadMonitoredData()
+          }
+        }
+
+        const editMonitoredDataItem = (item) => {
+          editingItem.value = item
+          formData.value = { ...item }
+          showAddModal.value = true
+        }
+
+        const deleteMonitoredDataItem = async (id) => {
+          if (!confirm('确定要删除这条数据吗？')) return
+          try {
+            await axios.delete(`${API_BASE}/monitored-data/${id}`)
+            addLog('删除', `删除数据 ID: ${id}`, 'info')
+            loadMonitoredData()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `删除失败: ${error.message}`, 'error')
+          }
+        }
+
+        const loadConnections = async () => {
+          try {
+            const skip = currentPage.value * pageSize.value
+            const params = { skip, limit: pageSize.value }
+            if (searchKeyword.value) params.keyword = searchKeyword.value
+            if (statusFilter.value !== 'all') params.status = statusFilter.value
+
+            const response = await axios.get(`${API_BASE}/connections/records`, { params })
+            allConnections.value = response.data.data
+            totalConnections.value = response.data.total
+            onlineCount.value = response.data.online_count
+          } catch (error) {
+            console.error('Failed to load connections:', error)
+          }
+        }
+
+        const loadAllConnectionsRecords = async () => {
+          try {
+            currentPage.value = 0
+            const skip = currentPage.value * pageSize.value
+            const params = { skip, limit: pageSize.value }
+            if (searchKeyword.value) params.keyword = searchKeyword.value
+            if (statusFilter.value !== 'all') params.status = statusFilter.value
+
+            const response = await axios.get(`${API_BASE}/connections/records`, { params })
+            allConnections.value = response.data.data
+            totalConnections.value = response.data.total
+            onlineCount.value = response.data.online_count
+          } catch (error) {
+            console.error('Failed to load all connections:', error)
+          }
+        }
+
+        const loadGroupedConnections = async () => {
+          try {
+            const skip = groupedCurrentPage.value * pageSize.value
+            const params = { skip, limit: pageSize.value }
+            if (searchKeyword.value) params.keyword = searchKeyword.value
+            if (statusFilter.value !== 'all') params.status = statusFilter.value
+
+            const response = await axios.get(`${API_BASE}/connections/grouped`, { params })
+            groupedConnections.value = response.data.data
+            groupedTotalConnections.value = response.data.total
+            groupedTotalPages.value = Math.ceil(response.data.total / pageSize.value)
+          } catch (error) {
+            console.error('Failed to load grouped connections:', error)
+          }
+        }
+
+        const kickSingleConnection = async (connId) => {
+          if (!confirm('确定要下线此连接吗？')) return
+          try {
+            await axios.post(`${API_BASE}/connections/kick?connection_id=${connId}`)
+            addLog('下线', `已下线连接: ${connId.substring(0, 20)}...`, 'info')
+            loadConnections()
+            loadGroupedConnections()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `下线失败: ${error.message}`, 'error')
+          }
+        }
+
+        const kickAllByIdentifier = async (identifier) => {
+          if (!confirm(`确定要下线 "${identifier}" 的所有连接吗？`)) return
+          try {
+            await axios.post(`${API_BASE}/connections/kick-by-identifier?identifier=${encodeURIComponent(identifier)}`)
+            addLog('下线', `已下线标识 "${identifier}" 的所有连接`, 'info')
+            loadConnections()
+            loadGroupedConnections()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `下线失败: ${error.message}`, 'error')
+          }
+        }
+
+        const kickAllConnections = async () => {
+          if (!confirm('确定要下线所有连接吗？此操作不可撤销！')) return
+          try {
+            await axios.post(`${API_BASE}/connections/kick-all`)
+            addLog('下线', '已下线所有连接', 'info')
+            loadConnections()
+            loadGroupedConnections()
+            loadStatistics()
+          } catch (error) {
+            addLog('错误', `下线失败: ${error.message}`, 'error')
+          }
+        }
+
+        const prevPage = () => {
+          if (currentPage.value > 0) {
+            currentPage.value--
+            loadConnections()
+          }
+        }
+
+        const nextPage = () => {
+          if (currentPage.value < totalPages.value - 1) {
+            currentPage.value++
+            loadConnections()
+          }
+        }
+
+        const prevGroupedPage = () => {
+          if (groupedCurrentPage.value > 0) {
+            groupedCurrentPage.value--
+            loadGroupedConnections()
+          }
+        }
+
+        const nextGroupedPage = () => {
+          if (groupedCurrentPage.value < groupedTotalPages.value - 1) {
+            groupedCurrentPage.value++
+            loadGroupedConnections()
+          }
+        }
+
+        const debounceSearch = () => {
+          if (searchTimer) clearTimeout(searchTimer)
+          searchTimer = setTimeout(() => {
+            currentPage.value = 0
+            if (viewMode.value === 'group') {
+              loadGroupedConnections()
+            } else {
+              loadConnections()
+            }
+          }, 300)
+        }
+
+        onMounted(() => {
+          loadStatistics()
+          loadAllData()
+          setInterval(loadStatistics, 5000)
+        })
+
+        return {
+          currentTab,
+          clientIdentifier,
+          isConnected,
+          logs,
+          dataList,
+          statistics,
+          showAddModal,
+          editingItem,
+          formData,
+          logContainer,
+          connections,
+          groupedConnections,
+          searchKeyword,
+          viewMode,
+          currentPage,
+          pageSize,
+          totalConnections,
+          totalPages,
+          statusFilter,
+          onlineCount,
+          allConnections,
+          connect,
+          disconnect,
+          refreshData,
+          loadAllData,
+          submitForm,
+          editItem,
+          deleteItem,
+          formatTime,
+          loadConnections,
+          loadAllConnectionsRecords,
+          loadGroupedConnections,
+          kickSingleConnection,
+          kickAllByIdentifier,
+          kickAllConnections,
+          prevPage,
+          nextPage,
+          prevGroupedPage,
+          nextGroupedPage,
+          groupedCurrentPage,
+          groupedTotalPages,
+          groupedTotalConnections,
+          monitoredDataList,
+          dataCurrentPage,
+          dataPageSize,
+          dataTotal,
+          dataTotalPages,
+          dataSearchIdentifier,
+          dataSearchType,
+          loadMonitoredData,
+          prevDataPage,
+          nextDataPage,
+          editMonitoredDataItem,
+          deleteMonitoredDataItem,
+          debounceSearch
+        }
+      }
+    }).mount('#app')
+  </script>
+</body>
+</html>
